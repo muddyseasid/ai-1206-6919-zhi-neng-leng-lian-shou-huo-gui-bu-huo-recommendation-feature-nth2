@@ -1,0 +1,59 @@
+{
+  "cutoff_ts": "2026-12-06T12:00:00+08:00",
+  "outage_cases": [
+    {
+      "case_name": "primary_probe_open_circuit_spike",
+      "cabinet_id": "00419",
+      "store_id": "ST-0012",
+      "zone_key": "east-cbd",
+      "cabinet_model": "CV-400Pro",
+      "zone_type": "chilled_fresh_0_4c",
+      "schema_gen": "v3",
+      "event_ts": "2026-12-06T11:58:00+08:00",
+      "temp_value": -99.9,
+      "temp_unit": "C",
+      "humidity_value": 142.0,
+      "door_open_freq_hr": 9.0,
+      "shelf_slots": [
+        {"slot_id": "S01", "sku_group": "bento", "stock_qty": 3, "capacity": 12, "sales_2h": 8, "temp_delta_c": 0.3},
+        {"slot_id": "S02", "sku_group": "salad", "stock_qty": 7, "capacity": 12, "sales_2h": 4, "temp_delta_c": 0.3}
+      ]
+    },
+    {
+      "case_name": "stale_probe_falls_to_store_baseline",
+      "cabinet_id": "00905",
+      "store_id": "ST-0103",
+      "zone_key": "west-office",
+      "cabinet_model": "CV-310Lite",
+      "zone_type": "dairy_cold_1_5c",
+      "schema_gen": "v2",
+      "event_ts": "2026-12-06T10:15:00+08:00",
+      "temp_value": 3.1,
+      "temp_unit": "C",
+      "humidity_value": 66.0,
+      "door_open_count_1h": 6,
+      "shelf_slots": [
+        {"slot_id": "D1", "sku_group": "yogurt", "stock_qty": 5, "capacity": 10, "sales_2h": 4, "temp_delta_c": 0.2},
+        {"slot_id": "D2", "sku_group": "milk", "stock_qty": 5, "capacity": 10, "sales_2h": 4, "temp_delta_c": 0.2},
+        {"slot_id": "D3", "sku_group": "pudding", "stock_qty": 5, "capacity": 10, "sales_2h": 4, "temp_delta_c": 0.2}
+      ]
+    },
+    {
+      "case_name": "unknown_store_adc_saturation_reject",
+      "cabinet_id": "00999",
+      "store_id": "ST-9999",
+      "zone_key": "unknown-zone",
+      "cabinet_model": "CV-Unknown",
+      "zone_type": "chilled_fresh_0_4c",
+      "schema_gen": "v3",
+      "event_ts": "2026-12-06T11:59:00+08:00",
+      "temp_value": 185.0,
+      "temp_unit": "C",
+      "humidity_value": -12.0,
+      "door_open_freq_hr": "NULL",
+      "shelf_slots": [
+        {"slot_id": "X1", "sku_group": "bento", "stock_qty": 1, "capacity": 8, "sales_2h": 5, "temp_delta_c": 0.0}
+      ]
+    }
+  ]
+}

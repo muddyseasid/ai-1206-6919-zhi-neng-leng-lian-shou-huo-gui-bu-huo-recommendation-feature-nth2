@@ -1,0 +1,61 @@
+{
+  "store_baselines": {
+    "ST-0012": {
+      "store_name": "陆家嘴地铁站鲜食站点",
+      "zone_type": "chilled_fresh_0_4c",
+      "baseline_temp_c": 2.4,
+      "temp_std_c": 0.65,
+      "baseline_humidity_pct": 64.0,
+      "baseline_door_open_hr": 8.5,
+      "baseline_fill_ratio": 0.62
+    },
+    "ST-0045": {
+      "store_name": "张江软件园三期中庭站",
+      "zone_type": "bento_warm_chill_2_6c",
+      "baseline_temp_c": 3.6,
+      "temp_std_c": 0.80,
+      "baseline_humidity_pct": 58.0,
+      "baseline_door_open_hr": 14.2,
+      "baseline_fill_ratio": 0.48
+    },
+    "ST-0088": {
+      "store_name": "虹桥枢纽东厅冷饮站",
+      "zone_type": "frozen_dessert_minus18c",
+      "baseline_temp_c": -18.2,
+      "temp_std_c": 1.15,
+      "baseline_humidity_pct": 45.0,
+      "baseline_door_open_hr": 5.0,
+      "baseline_fill_ratio": 0.71
+    },
+    "ST-0103": {
+      "store_name": "静安寺办公楼B1乳品站",
+      "zone_type": "dairy_cold_1_5c",
+      "baseline_temp_c": 2.9,
+      "temp_std_c": 0.55,
+      "baseline_humidity_pct": 68.0,
+      "baseline_door_open_hr": 6.4,
+      "baseline_fill_ratio": 0.66
+    }
+  },
+  "peer_groups": {
+    "east-cbd::CV-400Pro": {
+      "peers": [
+        {"cabinet_id": "00418", "temp_c": 2.3, "humidity_pct": 63.5, "fresh": true},
+        {"cabinet_id": "00420", "temp_c": 2.6, "humidity_pct": 65.0, "fresh": true},
+        {"cabinet_id": "00421", "temp_c": 2.2, "humidity_pct": 62.8, "fresh": true}
+      ]
+    },
+    "tech-park::CV-520Dual": {
+      "peers": [
+        {"cabinet_id": "00714", "temp_c": 3.5, "humidity_pct": 57.5, "fresh": true},
+        {"cabinet_id": "00716", "temp_c": 3.9, "humidity_pct": 59.0, "fresh": true}
+      ]
+    },
+    "hub-south::CV-Ice200": {
+      "peers": [
+        {"cabinet_id": "00081", "temp_c": -18.0, "humidity_pct": 44.0, "fresh": true},
+        {"cabinet_id": "00083", "temp_c": -18.5, "humidity_pct": 46.2, "fresh": true}
+      ]
+    }
+  }
+}

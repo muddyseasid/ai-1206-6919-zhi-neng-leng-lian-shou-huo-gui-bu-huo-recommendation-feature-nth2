@@ -1,0 +1,81 @@
+{
+  "cutoff_ts": "2026-12-06T08:30:00+08:00",
+  "telemetry_events": [
+    {
+      "cabinet_id": "00419",
+      "store_id": "ST-0012",
+      "zone_key": "east-cbd",
+      "cabinet_model": "CV-400Pro",
+      "zone_type": "chilled_fresh_0_4c",
+      "schema_gen": "v1",
+      "event_ts": "2026-12-06T00:26:00Z",
+      "temp_value": 36.5,
+      "temp_unit": "F",
+      "humidity_value": 64.2,
+      "door_events_15m": 3,
+      "shelf_slots": [
+        {"slot_id": "S01", "sku_group": "bento", "stock_qty": 4, "capacity": 12, "sales_2h": 7, "temp_delta_c": 0.4},
+        {"slot_id": "S02", "sku_group": "salad", "stock_qty": 9, "capacity": 12, "sales_2h": 3, "temp_delta_c": 0.2},
+        {"slot_id": "S03", "sku_group": "sandwich", "stock_qty": 2, "capacity": 10, "sales_2h": 8, "temp_delta_c": 0.5}
+      ],
+      "writeoff_sales_qty": 12,
+      "return_qty": 1
+    },
+    {
+      "cabinet_id": "00419",
+      "store_id": "ST-0012",
+      "zone_key": "east-cbd",
+      "cabinet_model": "CV-400Pro",
+      "zone_type": "chilled_fresh_0_4c",
+      "schema_gen": "v3",
+      "event_ts": "2026-12-06T09:15:00+08:00",
+      "temp_value": 2.8,
+      "temp_unit": "C",
+      "humidity_value": 65.0,
+      "door_open_freq_hr": 16.0,
+      "shelf_slots": [
+        {"slot_id": "S01", "sku_group": "bento", "stock_qty": 0, "capacity": 12, "sales_2h": 11, "temp_delta_c": 0.8}
+      ],
+      "writeoff_sales_qty": 29,
+      "return_qty": 4
+    },
+    {
+      "cabinet_id": "00715",
+      "store_id": "ST-0045",
+      "zone_key": "tech-park",
+      "cabinet_model": "CV-520Dual",
+      "zone_type": "bento_warm_chill_2_6c",
+      "schema_gen": "v2",
+      "event_ts": "2026-12-06T08:28:10+08:00",
+      "temp_value": 276.85,
+      "temp_unit": "K",
+      "humidity_value": "N/A",
+      "door_open_count_1h": 14,
+      "shelf_slots": [
+        {"slot_id": "A1", "sku_group": "rice_bowl", "stock_qty": 3, "capacity": 10, "sales_2h": 6, "temp_delta_c": 0.3},
+        {"slot_id": "A2", "sku_group": "soup_cup", "stock_qty": 5, "capacity": 10, "sales_2h": 5, "temp_delta_c": 0.25}
+      ],
+      "writeoff_sales_qty": 9,
+      "return_qty": 0
+    },
+    {
+      "cabinet_id": "00082",
+      "store_id": "ST-0088",
+      "zone_key": "hub-south",
+      "cabinet_model": "CV-Ice200",
+      "zone_type": "frozen_dessert_minus18c",
+      "schema_gen": "v3",
+      "event_ts": "2026-12-06T08:25:00+08:00",
+      "temp_value": "-",
+      "temp_unit": "C",
+      "humidity_value": "离线",
+      "door_open_freq_hr": 4.0,
+      "shelf_slots": [
+        {"slot_id": "F1", "sku_group": "gelato", "stock_qty": 6, "capacity": 8, "sales_2h": 2, "temp_delta_c": 0.1},
+        {"slot_id": "F2", "sku_group": "sorbet", "stock_qty": 6, "capacity": 8, "sales_2h": 2, "temp_delta_c": 0.1}
+      ],
+      "writeoff_sales_qty": 4,
+      "return_qty": 0
+    }
+  ]
+}
