@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
-from typing import Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from ..probe_schema_bridge import ProbeSchemaBridge, SchemaBridgePolicy
 from ..sensor_outage_mux import OutagePolicyConfig, SensorOutageMux
@@ -17,6 +17,9 @@ from .contracts import (
     PolicyVersionRecord,
     StalePolicyVersionError,
 )
+
+if TYPE_CHECKING:  # 避免与 thermal_stress_rank 形成运行时循环导入
+    from ..thermal_stress_rank import ThermalStressRankService
 
 
 def validate_derivation_dag(dag: Mapping[str, Sequence[str]]) -> tuple[str, ...]:
@@ -118,17 +121,20 @@ class CabinetFeatVault:
         bridge: ProbeSchemaBridge | None = None,
         outage_mux: SensorOutageMux | None = None,
         audit: VendingFeatAudit | None = None,
+        thermal_stress: "ThermalStressRankService | None" = None,
     ) -> None:
         self._db = db
         self._bridge = bridge
         self._outage_mux = outage_mux
         self._audit = audit
+        self._thermal_stress = thermal_stress
 
     def attach_subscribers(
         self,
         bridge: ProbeSchemaBridge | None = None,
         outage_mux: SensorOutageMux | None = None,
         audit: VendingFeatAudit | None = None,
+        thermal_stress: "ThermalStressRankService | None" = None,
     ) -> None:
         if bridge is not None:
             self._bridge = bridge
@@ -136,6 +142,8 @@ class CabinetFeatVault:
             self._outage_mux = outage_mux
         if audit is not None:
             self._audit = audit
+        if thermal_stress is not None:
+            self._thermal_stress = thermal_stress
 
     def _row_to_record(self, row: Any) -> PolicyVersionRecord:
         return PolicyVersionRecord(
@@ -165,10 +173,13 @@ class CabinetFeatVault:
         return [self._row_to_record(r) for r in rows]
 
     def _broadcast_invalidation(self, record: PolicyVersionRecord) -> PolicyBroadcastReport:
+        from ..thermal_stress_rank import build_thermal_stress_config
+
         invalidated: list[str] = []
         bridge_cleared = 0
         outage_cleared = 0
         audit_cleared = 0
+        thermal_cleared = 0
 
         if self._bridge is not None:
             bridge_cleared = self._bridge.invalidate_for_policy(
@@ -183,6 +194,11 @@ class CabinetFeatVault:
         if self._audit is not None:
             audit_cleared = self._audit.invalidate_for_policy(record.config_hash)
             invalidated.append("vending_feat_audit")
+        if self._thermal_stress is not None:
+            thermal_cleared = self._thermal_stress.invalidate_for_policy(
+                build_thermal_stress_config(record.policy_payload, record.config_hash)
+            )
+            invalidated.append("thermal_stress_rank")
 
         return PolicyBroadcastReport(
             active_record=record,
@@ -190,6 +206,7 @@ class CabinetFeatVault:
             outage_cleared=outage_cleared,
             audit_cleared=audit_cleared,
             invalidated_modules=tuple(invalidated),
+            thermal_stress_cleared=thermal_cleared,
         )
 
     def ensure_initialized(

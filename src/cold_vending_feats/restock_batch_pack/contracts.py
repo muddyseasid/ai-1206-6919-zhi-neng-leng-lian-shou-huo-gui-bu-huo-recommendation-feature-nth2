@@ -14,6 +14,9 @@ class CabinetShelfInput:
     slot_urgency_logits: tuple[float, ...]
     probe_confidence: float
     temp_deviation_c: float
+    # 开门后热应力分（thermal_stress_rank 产出）；缺省 0.0 保持历史行为
+    thermal_stress_score: float = 0.0
+    thermal_stress_weight: float = 0.18
 
     def __post_init__(self) -> None:
         if len(self.shelf_rows) != len(self.slot_urgency_logits):

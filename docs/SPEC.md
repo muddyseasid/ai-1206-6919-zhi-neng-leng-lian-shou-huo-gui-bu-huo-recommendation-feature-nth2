@@ -44,3 +44,19 @@
 | `FEATURE_DAG_CYCLE` | 衍生特征依赖存在循环路径 |
 | `STALE_VERSION_CONFLICT` | 版本提交携带陈旧 `expected_version` |
 | `EMPTY_COHORT` / `NO_POSITIVE_SAMPLES` | 离线评测分桶为空或无正样本 |
+| `OUT_OF_ORDER_EVENTS` | 开门后窗口内读数上报顺序与时间序不一致 |
+| `READING_GAP_EXCEEDED` | 相邻有效读数间隔超过 `max_reading_gap_sec` 断档阈值 |
+| `WINDOW_COVERAGE_INSUFFICIENT` | 有效读数覆盖率低于 `thermal_min_window_coverage` 或读点数不足 |
+| `DOOR_OPEN_ANCHOR_MISSING` | 窗口内无门磁频次 > 0 的开门锚点 |
+| `TEMP_READING_UNRESOLVED` | 窗口内存在经三级兜底仍无法解析的温度读数 |
+| `DATA_QUALITY_INSUFFICIENT` | 乱序/断档/稀疏导致该柜不具备照常排序资格，仅返回应力快照 |
+
+## 5. 开门后热应力与补货排序契约
+
+- **开门锚点**：每柜取 cutoff 前时间序首个门磁频次严格大于 0 的读点作为窗口起点，窗口内全部读数参与热应力计算。
+- **超温积分**：对相邻有效温度读数以梯形法累计超温面积（单位 °C·s），目标温度取自策略 `zone_target_temp_c`；柜温回落到目标温度之前的持续超温整段计入，忙时窗口在 cutoff 处及时截断返回但已观测超温不丢失。
+- **热应力分**：`thermal_stress_score = overtemperature_weight * 超温积分 + door_freq_weight * 窗口最大门磁频次`；门磁频次变化必然引起热应力分与补货分变化。
+- **补货分联动**：`restock_urgency_score` 在原有货道逻辑分、温偏惩罚之外叠加 `restock_thermal_stress_weight * thermal_stress_score`。
+- **数据质量门**：乱序、断档、覆盖率不足或读点数低于 `thermal_min_valid_readings` 的柜子仍返回应力快照，但 `rankable=false` 并带 `DATA_QUALITY_INSUFFICIENT`，门店排序时置于末尾。
+- **销量更正缓存语义**：桥接缓存键与热应力缓存键均包含完整货道销量/库存指纹；同一 `event_ts` 的销量更正自动 miss 旧缓存，销量特征（`total_sales_2h`、`mean_fill_ratio`）与补货分全部重算。
+- **特征帧可核对性**：每帧内嵌 `thermal_stress` 对象（开门锚点、逐段超温明细、积分值、门磁分量、质量码、排序资格、缓存命中标记）及门店级 `restock_rankings` 排名。

@@ -7,6 +7,7 @@ __all__ = [
     "shelf_welford_stat",
     "sensor_outage_mux",
     "restock_batch_pack",
+    "thermal_stress_rank",
     "cabinet_feat_vault",
     "vending_feat_audit",
     "shelf_drift_eval",

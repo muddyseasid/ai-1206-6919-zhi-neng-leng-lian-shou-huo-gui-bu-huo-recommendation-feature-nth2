@@ -101,8 +101,14 @@ class RestockBatchPacker:
                     if mask[i] == 1
                 )
                 thermal_penalty = 0.12 * abs(float(item.temp_deviation_c))
+                # 开门后热应力（含超温积分与门磁频次项）直接抬升补货优先级；
+                # 门磁频次变化经 thermal_stress_score 传导，补货分随之变化。
+                stress_penalty = (
+                    float(item.thermal_stress_weight) * float(item.thermal_stress_score)
+                )
                 cab_urgency = round(
-                    (weighted_logit + thermal_penalty) * max(0.25, float(item.probe_confidence)),
+                    (weighted_logit + thermal_penalty + stress_penalty)
+                    * max(0.25, float(item.probe_confidence)),
                     8,
                 )
 

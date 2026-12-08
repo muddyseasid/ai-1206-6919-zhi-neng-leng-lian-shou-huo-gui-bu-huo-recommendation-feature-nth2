@@ -14,6 +14,7 @@
 | `sensor_outage_mux` | 故障坏值 OOD 拒判与三级探头断连兜底仲裁 | `CLI degraded` / `POST /api/probe/resolve` | `src/cold_vending_feats/sensor_outage_mux/` | `tests/test_sensor_outage_mux.py` |
 | `restock_batch_pack` | 动态变长货道掩码对齐打包与单条/混批一致性校验 | `POST /api/batch/pack` | `src/cold_vending_feats/restock_batch_pack/` | `tests/test_restock_batch_pack.py` |
 | `cabinet_feat_vault` | 契约升版/回滚 WAL 乐观锁、衍生 DAG 环检与缓存失效 | `CLI policy` / `POST /api/policy/publish` | `src/cold_vending_feats/cabinet_feat_vault/` | `tests/test_cabinet_feat_vault.py` |
+| `thermal_stress_rank` | 开门锚点热应力梯形积分、忙时及时返回、乱序/断档质量门与门店补货排序 | `CLI rank` / `POST /api/restock/rank` | `src/cold_vending_feats/thermal_stress_rank/` | `tests/test_thermal_stress_rank.py` |
 | `vending_feat_audit` | 特征血缘与兜底台账记录、哈希链校验及原子 JSON 落盘 | `POST /api/audit/export` | `src/cold_vending_feats/vending_feat_audit/` | `tests/test_vending_feat_audit.py` |
 | `shelf_drift_eval` | PSI 分布漂移、穿越核验与空分组安全离线评测 | `CLI eval` / `POST /api/eval/drift` | `src/cold_vending_feats/shelf_drift_eval/` | `tests/test_shelf_drift_eval.py` |
 
@@ -27,6 +28,9 @@
 | 衍生特征 DAG 配置存在依赖环或并发改版 | 特征计算进入死循环，或旧版本提交覆盖当前生效策略 | 发布前执行三色 DFS 拓扑环检并返回环路路径；WAL `BEGIN IMMEDIATE` 内校验版本号 | `src/cold_vending_feats/cabinet_feat_vault/service.py` | `tests/test_cabinet_feat_vault.py::TestCabinetFeatVault::test_cycle_detection_and_wal_optimistic_lock` |
 | 契约升版或回滚后下游继续命中旧配置缓存 | 跨模块特征分箱与探头阈值错位 | 变更生效时重新计算 `config_hash`，同步触发桥接、兜底与审计三模块缓存失效 | `src/cold_vending_feats/cabinet_feat_vault/service.py` | `tests/test_end_to_end.py::TestColdVendingEndToEnd::test_policy_upgrade_invalidates_downstream_caches` |
 | 离线评估遇到空检修分组或零正样本切片 | 计算 PSI 或召回率时触发零除异常 | 对空分组显式返回 `EMPTY_COHORT`，全负样本切片返回 `NO_POSITIVE_SAMPLES` | `src/cold_vending_feats/shelf_drift_eval/service.py` | `tests/test_shelf_drift_eval.py::TestShelfDriftEval::test_empty_cohort_and_zero_positive_safe` |
+| 忙时开门后柜温长时间超温且 cutoff 时未回落 | 若等柜温回落才返回，补货调度错过忙时窗口；若截断应力又低估热损伤 | 开门锚点后对全部读数做梯形超温积分，cutoff 处及时返回应力快照，回落前已观测超温整段保留 | `src/cold_vending_feats/thermal_stress_rank/service.py` | `tests/test_thermal_stress_rank.py::TestThermalStressRank::test_busy_hour_returns_promptly_while_unrecovered_overtemp_still_counts` |
+| 读数乱序上报或探头断档造成时间序列不可信 | 直接照常排序会把数据质量问题传导给补货优先级 | 统计错位读点、最大间隔与覆盖率，质量不足仍返回应力但置 `rankable=false` 并打 `DATA_QUALITY_INSUFFICIENT`，排序时置于末尾 | `src/cold_vending_feats/thermal_stress_rank/service.py` | `tests/test_thermal_stress_rank.py::TestThermalStressRank::test_out_of_order_events_block_ranking_but_stress_still_returned` |
+| 同一时刻货道销量被运营更正 | 桥接缓存只按时间戳命中，门店拿到更正前的销量特征与补货分 | 缓存键纳入完整货道销量/库存指纹，更正后旧键失效，销量特征与补货分强制重算 | `src/cold_vending_feats/probe_schema_bridge/service.py` | `tests/test_probe_schema_bridge.py::TestProbeSchemaBridge::test_sales_correction_same_timestamp_invalidates_cached_features` |
 
 ## 4. 核心一致性与工程不变式
 - **时间因果一致性**：同一批事件流在任意修改 `event_ts > cutoff_ts` 未来记录后，产出的补货特征帧完全逐字段相等。

@@ -81,6 +81,33 @@ def _cmd_frame(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rank(args: argparse.Namespace) -> int:
+    pipeline = _make_pipeline(args)
+    data = load_json_file(args.input)
+    cutoff = args.cutoff_ts or data.get("cutoff_ts")
+    events = data.get("telemetry_events") or data.get("outage_cases") or data.get("events") or []
+    result = pipeline.extract_restock_frames(
+        events=events, cutoff_ts=cutoff, record_audit=not args.no_audit
+    )
+    payload = {
+        "cutoff_epoch_sec": result["cutoff_epoch_sec"],
+        "config_hash": result["config_hash"],
+        "restock_rankings": result["restock_rankings"],
+        "frames": [
+            {
+                "cabinet_id": f["cabinet_id"],
+                "store_id": f["store_id"],
+                "restock_rank": f["restock_rank"],
+                "restock_urgency_score": f["restock_urgency_score"],
+                "thermal_stress": f["thermal_stress"],
+            }
+            for f in result["frames"]
+        ],
+    }
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _cmd_policy(args: argparse.Namespace) -> int:
     pipeline = _make_pipeline(args)
     if args.publish:
@@ -152,6 +179,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_frame.add_argument("--cutoff-ts", help="Override ISO-8601 or epoch cutoff timestamp")
     p_frame.add_argument("--no-audit", action="store_true", help="Skip audit ledger persistence")
     p_frame.set_defaults(func=_cmd_frame)
+
+    p_rank = sub.add_parser(
+        "rank", help="Rank store restock priority by post-door-open thermal stress"
+    )
+    p_rank.add_argument("--input", required=True, help="Telemetry JSON file")
+    p_rank.add_argument("--cutoff-ts", help="Override ISO-8601 or epoch cutoff timestamp")
+    p_rank.add_argument("--no-audit", action="store_true", help="Skip audit ledger persistence")
+    p_rank.set_defaults(func=_cmd_rank)
 
     p_policy = sub.add_parser("policy", help="Inspect, publish, or rollback feature schema policy")
     p_policy.add_argument("--publish", help="Path to new policy JSON")

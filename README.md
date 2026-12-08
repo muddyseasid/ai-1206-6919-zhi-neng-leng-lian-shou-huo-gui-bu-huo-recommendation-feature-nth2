@@ -11,7 +11,8 @@
 - **单趟 Welford 货道稳健统计（`shelf_welford_stat`）**：以在线 Welford 算法计算货道动销与温漂均值方差，抵抗大常数偏移并安全处理零方差常数货道。
 - **探头断连三级兜底与坏值拒判（`sensor_outage_mux`）**：对越界硬件故障 spike（如 `-99.9`°C、`185.0`°C）进行 OOD 拒判，并按「柜体主探头 -> 同片区同型柜均值 -> 门店静默基线」降级补全。
 - **批不变性动态对齐打包（`restock_batch_pack`）**：采用行级有效货道掩码对变长货柜特征张量执行填充与权重归一化，确保单柜与混批推理数值一致。
-- **版本仓库与缓存广播失效（`cabinet_feat_vault`）**：基于 SQLite WAL `BEGIN IMMEDIATE` 事务实现契约升版/回滚乐观锁与衍生特征 DAG 环检，变更时计算新 `config_hash` 并联动清理下游缓存。
+- **开门后热应力补货排序（`thermal_stress_rank`）**：以门磁开门为锚点对柜温读数做梯形超温积分（柜温回落前持续超温照算，忙时及时返回），融合门磁频次生成热应力分并驱动门店补货先后；乱序事件、读数断档、覆盖率不足时返回应力快照但拒绝照常排序（`DATA_QUALITY_INSUFFICIENT`）。
+- **版本仓库与缓存广播失效（`cabinet_feat_vault`）**：基于 SQLite WAL `BEGIN IMMEDIATE` 事务实现契约升版/回滚乐观锁与衍生特征 DAG 环检，变更时计算新 `config_hash` 并联动清理下游缓存（含热应力排序缓存）。
 - **血缘台账与原子快照（`vending_feat_audit`）**：记录特征版本血缘与探头降级明细，支持哈希链完整性校验与同目录临时文件 `os.replace` 原子 JSON 导出。
 - **漂移与穿越离线核验（`shelf_drift_eval`）**：计算特征分布 PSI、未来时间戳穿越率与探头降级占比，对空分组与全负样本分组返回明确状态码。
 
@@ -26,6 +27,9 @@ PYTHONPATH=src python3 -m cold_vending_feats.cli demo
 
 # 脏数据与探头断连退化场景演示
 PYTHONPATH=src python3 -m cold_vending_feats.cli degraded
+
+# 按开门后热应力输出门店补货先后排序（含数据质量门结论）
+PYTHONPATH=src python3 -m cold_vending_feats.cli rank --input sample_data/cabinet_telemetry_stream.json
 
 # 启动标准库 HTTP API（默认 127.0.0.1:8000）
 PYTHONPATH=src python3 -m cold_vending_feats.cli serve --host 127.0.0.1 --port 8000

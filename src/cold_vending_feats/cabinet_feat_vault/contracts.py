@@ -53,3 +53,4 @@ class PolicyBroadcastReport:
     outage_cleared: int
     audit_cleared: int
     invalidated_modules: tuple[str, ...] = field(default_factory=tuple)
+    thermal_stress_cleared: int = 0

@@ -85,10 +85,140 @@ class TestColdVendingEndToEnd(unittest.TestCase):
         self.assertEqual(self.pipeline.schema_bridge.cache_size, 0)
         self.assertEqual(self.pipeline.outage_mux.peer_cache_size, 0)
         self.assertEqual(self.pipeline.audit_ledger.summary_cache_size, 0)
+        self.assertEqual(self.pipeline.thermal_stress.stress_cache_size, 0)
         self.assertEqual(
             set(pub["invalidated_modules"]),
-            {"probe_schema_bridge", "sensor_outage_mux", "vending_feat_audit"},
+            {
+                "probe_schema_bridge",
+                "sensor_outage_mux",
+                "vending_feat_audit",
+                "thermal_stress_rank",
+            },
         )
+
+    def test_thermal_stress_ranking_and_quality_gate_in_frames(self) -> None:
+        common = {
+            "store_id": "ST-777",
+            "zone_key": "east-cbd",
+            "cabinet_model": "CV-400Pro",
+            "zone_type": "chilled_fresh_0_4c",
+            "schema_gen": "v3",
+            "temp_unit": "C",
+            "humidity_value": 60.0,
+        }
+        slots = [{"slot_id": "S1", "stock_qty": 6, "capacity": 10, "sales_2h": 3}]
+        events = [
+            {**common, "cabinet_id": "01001", "event_ts": 1000, "temp_value": 3.0,
+             "door_open_freq_hr": 10.0, "shelf_slots": slots},
+            {**common, "cabinet_id": "01001", "event_ts": 1120, "temp_value": 7.0,
+             "door_open_freq_hr": 10.0, "shelf_slots": slots},
+            {**common, "cabinet_id": "01001", "event_ts": 1240, "temp_value": 8.0,
+             "door_open_freq_hr": 10.0, "shelf_slots": slots},
+            {**common, "cabinet_id": "01002", "event_ts": 1000, "temp_value": 2.5,
+             "door_open_freq_hr": 2.0, "shelf_slots": slots},
+            {**common, "cabinet_id": "01002", "event_ts": 1120, "temp_value": 2.8,
+             "door_open_freq_hr": 2.0, "shelf_slots": slots},
+            {**common, "cabinet_id": "01002", "event_ts": 1240, "temp_value": 2.6,
+             "door_open_freq_hr": 2.0, "shelf_slots": slots},
+        ]
+        res = self.pipeline.extract_restock_frames(events, cutoff_ts=2000, record_audit=False)
+        ranking = res["restock_rankings"][0]
+        self.assertEqual(
+            [e["cabinet_id"] for e in ranking["ranking"]], ["01001", "01002"]
+        )
+        self.assertTrue(ranking["quality_gate_passed"])
+        hot = next(f for f in res["frames"] if f["cabinet_id"] == "01001")
+        self.assertEqual(hot["restock_rank"], 1)
+        self.assertGreater(hot["thermal_stress"]["integrated_overtemp_c_sec"], 0.0)
+        self.assertTrue(hot["thermal_stress"]["rankable"])
+        self.assertIn("overtemp_segments", hot["thermal_stress"])
+
+        # 门磁频次只改门磁项：热应力与补货分必须联动
+        events_high = [dict(e, door_open_freq_hr=e["door_open_freq_hr"] + 10.0) for e in events]
+        res_high = self.pipeline.extract_restock_frames(
+            events_high, cutoff_ts=2000, record_audit=False
+        )
+        hot_high = next(f for f in res_high["frames"] if f["cabinet_id"] == "01001")
+        self.assertGreater(
+            hot_high["thermal_stress"]["door_stress_component"],
+            hot["thermal_stress"]["door_stress_component"],
+        )
+        self.assertNotEqual(
+            hot_high["restock_urgency_score"], hot["restock_urgency_score"]
+        )
+
+    def test_sales_correction_recomputes_frame_features(self) -> None:
+        events = [
+            {
+                "cabinet_id": "01001",
+                "store_id": "ST-777",
+                "zone_type": "chilled_fresh_0_4c",
+                "event_ts": 1000,
+                "temp_value": 3.0,
+                "temp_unit": "C",
+                "humidity_value": 60.0,
+                "door_open_freq_hr": 6.0,
+                "shelf_slots": [
+                    {"slot_id": "S1", "stock_qty": 8, "capacity": 10, "sales_2h": 3}
+                ],
+            }
+        ]
+        first = self.pipeline.extract_restock_frames(events, cutoff_ts=2000, record_audit=False)
+        corrected = [
+            dict(events[0], shelf_slots=[
+                {"slot_id": "S1", "stock_qty": 2, "capacity": 10, "sales_2h": 15}
+            ])
+        ]
+        second = self.pipeline.extract_restock_frames(
+            corrected, cutoff_ts=2000, record_audit=False
+        )
+        f1 = first["frames"][0]
+        f2 = second["frames"][0]
+        self.assertNotEqual(f1["total_sales_2h"], f2["total_sales_2h"])
+        self.assertEqual(f2["total_sales_2h"], 15.0)
+        self.assertNotEqual(f1["restock_urgency_score"], f2["restock_urgency_score"])
+        self.assertFalse(f2["thermal_stress"]["cache_hit"])
+
+    def test_http_restock_rank_endpoint(self) -> None:
+        server = run_http_server(self.pipeline, host="127.0.0.1", port=0)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            payload = {
+                "cutoff_ts": 2000,
+                "telemetry_events": [
+                    {
+                        "cabinet_id": "01001",
+                        "store_id": "ST-777",
+                        "zone_type": "chilled_fresh_0_4c",
+                        "event_ts": 1000,
+                        "temp_value": 7.0,
+                        "temp_unit": "C",
+                        "humidity_value": 60.0,
+                        "door_open_freq_hr": 20.0,
+                        "shelf_slots": [
+                            {"slot_id": "S1", "stock_qty": 6, "capacity": 10, "sales_2h": 3}
+                        ],
+                    }
+                ],
+            }
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/restock/rank",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                self.assertEqual(resp.status, 200)
+                out = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(len(out["restock_rankings"]), 1)
+            self.assertEqual(out["frames"][0]["cabinet_id"], "01001")
+            self.assertTrue(out["frames"][0]["thermal_stress"]["busy_hour_window"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_drift_eval_on_sample_slices(self) -> None:
         slices = load_json_file(_repo_root() / "sample_data" / "drift_eval_slices.json")

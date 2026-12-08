@@ -23,6 +23,20 @@
   "psi_warning_threshold": 0.1,
   "psi_alert_threshold": 0.25,
   "outage_fallback_alert_rate": 0.35,
+  "zone_target_temp_c": {
+    "chilled_fresh_0_4c": 2.0,
+    "bento_warm_chill_2_6c": 4.0,
+    "dairy_cold_1_5c": 3.0,
+    "frozen_dessert_minus18c": -18.0
+  },
+  "default_target_temp_c": 2.5,
+  "max_reading_gap_sec": 300,
+  "thermal_min_window_coverage": 0.7,
+  "thermal_min_valid_readings": 3,
+  "thermal_overtemp_weight": 1.0,
+  "thermal_door_freq_weight": 0.12,
+  "busy_hour_door_freq_hr": 15.0,
+  "restock_thermal_stress_weight": 0.18,
   "derivation_dag": {
     "zone_temp_c": [],
     "zone_humidity_pct": [],

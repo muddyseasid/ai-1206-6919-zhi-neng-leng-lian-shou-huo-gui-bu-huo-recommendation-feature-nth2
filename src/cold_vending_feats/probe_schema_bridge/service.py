@@ -66,6 +66,31 @@ class ProbeSchemaBridge:
         return cleared
 
     def _cache_key(self, payload: Mapping[str, Any]) -> str:
+        # 货道销量/库存纳入缓存键：同一 event_ts 的销量更正必须 miss 旧缓存并重算
+        # total_sales_2h / mean_fill_ratio 等销量特征，避免门店拿到更正前的补货分。
+        shelf_slots = payload.get("shelf_slots") or ()
+        shelf_fingerprint: list[dict[str, Any]] = []
+        for slot in shelf_slots:
+            if hasattr(slot, "fill_ratio"):
+                shelf_fingerprint.append(
+                    {
+                        "slot_id": getattr(slot, "slot_id", ""),
+                        "stock_qty": float(getattr(slot, "stock_qty", 0.0)),
+                        "capacity": float(getattr(slot, "capacity", 0.0)),
+                        "sales_2h": float(getattr(slot, "sales_2h", 0.0)),
+                        "temp_delta_c": float(getattr(slot, "temp_delta_c", 0.0)),
+                    }
+                )
+            elif isinstance(slot, Mapping):
+                shelf_fingerprint.append(
+                    {
+                        "slot_id": slot.get("slot_id"),
+                        "stock_qty": slot.get("stock_qty"),
+                        "capacity": slot.get("capacity"),
+                        "sales_2h": slot.get("sales_2h"),
+                        "temp_delta_c": slot.get("temp_delta_c"),
+                    }
+                )
         canonical = json.dumps(
             {
                 "config_hash": self._policy.config_hash,
@@ -77,6 +102,7 @@ class ProbeSchemaBridge:
                 "raw_humidity_pct": payload.get("raw_humidity_pct"),
                 "raw_door_signal": payload.get("raw_door_signal"),
                 "door_signal_key": payload.get("door_signal_key"),
+                "shelf_slots": shelf_fingerprint,
             },
             sort_keys=True,
             ensure_ascii=True,
@@ -114,7 +140,8 @@ class ProbeSchemaBridge:
             "raw_humidity_pct": raw_humidity_pct,
             "raw_door_signal": raw_door_signal,
             "door_signal_key": door_signal_key,
-            "slot_count": len(shelf_slots),
+            # 传入完整货道内容而非仅数量：销量/库存更正必须改变缓存键
+            "shelf_slots": shelf_slots,
         })
         cached = self._memo.get(key)
         if cached is not None and cached.config_hash == self._policy.config_hash:

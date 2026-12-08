@@ -25,6 +25,7 @@ ROUTE_MANIFEST: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/features/welford", "description": "Single-pass Welford standardization"},
     {"method": "POST", "path": "/api/probe/resolve", "description": "Probe OOD gate and 3-tier fallback"},
     {"method": "POST", "path": "/api/batch/pack", "description": "Batch-invariant shelf padding and pooling"},
+    {"method": "POST", "path": "/api/restock/rank", "description": "Post-door-open thermal stress restock ranking with data-quality gate"},
     {"method": "POST", "path": "/api/policy/publish", "description": "Publish new feature schema version"},
     {"method": "POST", "path": "/api/policy/rollback", "description": "Rollback to an earlier schema version"},
     {"method": "POST", "path": "/api/audit/export", "description": "Atomic os.replace audit JSON export"},
@@ -178,6 +179,8 @@ def make_handler_class(pipeline: ColdVendingFeaturePipeline) -> type[BaseHTTPReq
                             slot_urgency_logits=tuple(float(v) for v in item["slot_urgency_logits"]),
                             probe_confidence=float(item.get("probe_confidence", 1.0)),
                             temp_deviation_c=float(item.get("temp_deviation_c", 0.0)),
+                            thermal_stress_score=float(item.get("thermal_stress_score", 0.0)),
+                            thermal_stress_weight=float(item.get("thermal_stress_weight", 0.18)),
                         )
                         for item in (body.get("cabinets") or [])
                     ]
@@ -186,6 +189,36 @@ def make_handler_class(pipeline: ColdVendingFeaturePipeline) -> type[BaseHTTPReq
                     out = asdict(packed)
                     out["batch_invariance_max_diff"] = max_diff
                     self._send_json(HTTPStatus.OK, out)
+                    return
+
+                if path == "/api/restock/rank":
+                    events = body.get("telemetry_events") or body.get("events") or []
+                    cutoff_ts = body.get("cutoff_ts")
+                    record_audit = bool(body.get("record_audit", False))
+                    res = pipeline.extract_restock_frames(
+                        events, cutoff_ts, record_audit=record_audit
+                    )
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "config_hash": res["config_hash"],
+                            "cutoff_epoch_sec": res["cutoff_epoch_sec"],
+                            "restock_rankings": res["restock_rankings"],
+                            "frames": [
+                                {
+                                    "frame_id": f["frame_id"],
+                                    "cabinet_id": f["cabinet_id"],
+                                    "store_id": f["store_id"],
+                                    "restock_rank": f["restock_rank"],
+                                    "restock_urgency_score": f["restock_urgency_score"],
+                                    "door_open_freq_hr": f["door_open_freq_hr"],
+                                    "total_sales_2h": f["total_sales_2h"],
+                                    "thermal_stress": f["thermal_stress"],
+                                }
+                                for f in res["frames"]
+                            ],
+                        },
+                    )
                     return
 
                 if path == "/api/policy/publish":

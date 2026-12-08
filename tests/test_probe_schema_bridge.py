@@ -98,6 +98,57 @@ class TestProbeSchemaBridge(unittest.TestCase):
         self.assertFalse(third.cache_hit)
         self.assertEqual(third.config_hash, "hash-v3-rebinned")
 
+    def test_sales_correction_same_timestamp_invalidates_cached_features(self) -> None:
+        slots_v1 = [
+            {"slot_id": "S01", "stock_qty": 8, "capacity": 10, "sales_2h": 3},
+        ]
+        first = self.bridge.bridge_record(
+            cabinet_id="00419",
+            source_schema_gen="v3",
+            raw_temp_value=2.5,
+            temp_unit="C",
+            raw_humidity_pct=65.0,
+            raw_door_signal=8.0,
+            door_signal_key="door_open_freq_hr",
+            shelf_slots=slots_v1,
+            event_epoch_sec=100.0,
+        )
+        self.assertFalse(first.cache_hit)
+        self.assertEqual(first.total_sales_2h, 3.0)
+
+        # 同一 event_ts 的货道销量更正：旧缓存必须失效并重算销量特征
+        slots_corrected = [
+            {"slot_id": "S01", "stock_qty": 2, "capacity": 10, "sales_2h": 12},
+        ]
+        second = self.bridge.bridge_record(
+            cabinet_id="00419",
+            source_schema_gen="v3",
+            raw_temp_value=2.5,
+            temp_unit="C",
+            raw_humidity_pct=65.0,
+            raw_door_signal=8.0,
+            door_signal_key="door_open_freq_hr",
+            shelf_slots=slots_corrected,
+            event_epoch_sec=100.0,
+        )
+        self.assertFalse(second.cache_hit)
+        self.assertEqual(second.total_sales_2h, 12.0)
+        self.assertNotEqual(first.mean_fill_ratio, second.mean_fill_ratio)
+
+        # 未更正的重复请求仍命中缓存
+        third = self.bridge.bridge_record(
+            cabinet_id="00419",
+            source_schema_gen="v3",
+            raw_temp_value=2.5,
+            temp_unit="C",
+            raw_humidity_pct=65.0,
+            raw_door_signal=8.0,
+            door_signal_key="door_open_freq_hr",
+            shelf_slots=slots_corrected,
+            event_epoch_sec=100.0,
+        )
+        self.assertTrue(third.cache_hit)
+
     def test_stale_expected_config_hash_rejected(self) -> None:
         with self.assertRaises(ValueError):
             self.bridge.bridge_record(
